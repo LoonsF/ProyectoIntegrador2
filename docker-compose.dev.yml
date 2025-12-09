@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # MongoDB para desarrollo
+  mongodb:
+    image: mongo:6.0
+    container_name: hotel-mongodb-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_dev_data:/data/db
+      - ./mongodb/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    environment:
+      MONGO_INITDB_DATABASE: hotel_db_dev
+
+  # Backend con hot reload
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: hotel-backend-dev
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      MONGODB_URI_DEV: mongodb://mongodb:27017/hotel_db_dev
+      JWT_SECRET: dev_secret_change_in_production
+      JWT_EXPIRE: 7d
+    ports:
+      - "5000:5000"
+      - "9229:9229" # Debug port
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/package.json:/app/package.json
+      - ./backend/package-lock.json:/app/package-lock.json
+      - /app/node_modules
+    depends_on:
+      - mongodb
+    command: npm run dev
+
+  # Frontend con hot reload
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: hotel-frontend-dev
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+      NODE_ENV: development
+    ports:
+      - "5173:5173"
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/package.json:/app/package.json
+      - ./frontend/package-lock.json:/app/package-lock.json
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+    depends_on:
+      - backend
+
+volumes:
+  mongodb_dev_data:
